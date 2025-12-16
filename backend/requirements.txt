@@ -1,0 +1,20 @@
+fastapi[all]>=0.115.12
+langchain>=0.3.25
+langchain-openai>=0.3.18
+psycopg2-binary>=2.9.10
+python-dotenv>=1.1.0
+sqlalchemy>=2.0.41
+uvicorn>=0.34.2
+
+# Security & auth
+passlib[bcrypt]>=1.7.4
+python-jose>=3.3.0
+cryptography>=41.0.0
+pyotp>=2.8.0
+
+# Rate limiting, sanitization, monitoring, migrations, scanning
+slowapi>=0.1.5
+bleach>=6.0.0
+prometheus-client>=0.16.0
+alembic>=1.11.1
+safety>=2.1.2

@@ -1,0 +1,30 @@
+[tool.black]
+line-length = 88
+target-version = ["py310"]
+include = '\.pyi?$'
+exclude = '''
+/(
+  \.eggs
+  | \.git
+  | \.hg
+  | \.mypy_cache
+  | \.pytest_cache
+  | \.venv
+  | build
+  | dist
+)/
+'''
+
+[tool.isort]
+profile = "black"
+multi_line_output = 3
+include_trailing_comma = true
+line_length = 88
+known_first_party = ["backend", "core", "routers", "models", "db", "schemas"]
+
+[tool.ruff]
+line-length = 88
+select = ["E", "F", "W", "C", "B", "I"]
+ignore = ["E203", "W503"]
+exclude = ["backend/.venv", ".venv", "venv", "build", "dist", ".git"]
+# Enable import sorting via ruff if desired; we keep isort as primary
