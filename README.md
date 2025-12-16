@@ -4,400 +4,91 @@ A secure, scalable web application that generates interactive choose-your-own-ad
 
 ## ✨ Features
 
-### Security (Production-Grade)
-- 🔐 JWT Authentication with access & refresh tokens
-- 🛡️ Bcrypt password hashing
-- 🔒 MFA Support (TOTP-based 2FA)
-- 🚫 SQL Injection & XSS Prevention
-- ⚡ Rate Limiting (5 req/min for story creation)
-- 🌐 CORS Protection
-- 📝 Input Validation & Sanitization
-- 🔑 Encrypted Sensitive Data
-- 📊 Security Event Logging
+- **AI-Powered Storytelling**: Generates unique, immersive stories on-the-fly using LLMs (OpenAI/LangChain).
+- **Interactive Gameplay**: Users make choices that shape the narrative path in real-time.
+- **Cybersecurity Best Practices**:
+  - **Argon2id Hashing**: Industry-standard password protection.
+  - **Honeytoken Defense**: Active deception to trap attackers.
+  - **Immutable Audit Logs**: Forensic tracking of critical events.
+  - **LLM Guardrails**: Prevention against prompt injection attacks.
+  - **JWT Authentication**: Stateless, secure session management.
+- **Modern UI**: Built with Streamlit for a responsive, dark-mode "gaming" aesthetic.
+- **Robust Backend**: FastAPI application with SQLAlchemy ORM, Rate Limiting, and WAF middleware.
 
-### User Experience
-- 🎨 Modern, Interactive UI with Animations
-- 📱 Fully Responsive Design
-- ⚡ Real-time Form Validation
-- 🎭 Beautiful Gradient Themes
-- 🔄 Loading States & Error Handling
-- 💫 Smooth Transitions & Micro-interactions
-
-### Technical Stack
-- **Backend**: Python, FastAPI, SQLAlchemy, JWT
-- **Frontend**: React 19, Vite, Axios
-- **AI**: OpenAI GPT-4, LangChain
-- **Database**: SQLite (dev) / PostgreSQL (prod)
-
----
-
-## 🚀 Quick Start (3 Steps)
+## 🚀 Getting Started
 
 ### Prerequisites
 - Python 3.10+
-- Node.js 18+
+- Node.js 18+ (for frontend development)
 - OpenAI API Key
 
-### Step 1: Run Setup Script
-```bash
-setup.bat
-```
-This will:
-- Create `.env` files
-- Generate security keys
-- Install all dependencies
+### Installation
 
-### Step 2: Configure Environment
-Open `backend\.env` and add:
-- Your OpenAI API key
-- The generated JWT_SECRET
-- The generated FERNET_KEY
+1.  **Clone the Repository**
+    ```bash
+    git clone https://github.com/yourusername/choose-your-own-adventure-ai.git
+    cd choose-your-own-adventure-ai
+    ```
 
-### Step 3: Start Application
-```bash
-start.bat
-```
+2.  **Run the Setup Script** (Recommended)
+    Double-click `setup.bat` (Windows) to automatically install dependencies and set up environment variables.
 
-**That's it!** The application will open at:
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:8000
-- API Docs: http://localhost:8000/docs
+3.  **Manual Setup** (Alternative)
+    ```bash
+    # Backend
+    cd backend
+    python -m venv venv
+    venv\Scripts\activate
+    pip install -r requirements.txt
+    
+    # Frontend (Optional / Dev)
+    cd ../frontend
+    npm install
+    ```
 
----
+### Running the App
 
-## 📁 Project Structure
+1.  **Start the Backend & Game UI**
+    Double-click `start.bat`.
+
+    OR run manually:
+    ```bash
+    # Terminal 1 - Backend API
+    cd backend
+    python main.py
+    
+    # Terminal 2 - Game UI
+    cd backend
+    streamlit run app.py
+    ```
+
+2.  **Access the App**
+    - Game Interface: [http://localhost:8501](http://localhost:8501)
+    - API Documentation: [https://localhost:8000/docs](https://localhost:8000/docs)
+
+## 🛡️ Security Architecture
+
+| Feature | Implementation | Purpose |
+| :--- | :--- | :--- |
+| **Auth** | JWT + Argon2id | Secure, stateless identity and password storage. |
+| **WAF** | Custom Middleware | Blocks malicious User-Agents and large payloads. |
+| **Audit** | SQLite `audit_logs` | Records login attempts, admin actions, and errors. |
+| **Decoy** | `/api/admin/system-reset` | Honeytoken endpoint that bans IP addresses upon access. |
+| **AI Safety** | Input Filtering | Blocks prompts containing injection patterns. |
+
+## 📂 Project Structure
 
 ```
 ├── backend/
-│   ├── core/               # Core functionality
-│   │   ├── config.py       # Configuration
-│   │   ├── security.py     # Authentication & encryption
-│   │   ├── deps.py         # Dependencies
-│   │   ├── waf.py          # Web Application Firewall
-│   │   ├── prompts.py      # AI prompts
-│   │   └── story_generator.py  # Story generation logic
-│   ├── models/             # Database models
-│   │   ├── user.py
-│   │   ├── story.py
-│   │   └── job.py
-│   ├── routers/            # API endpoints
-│   │   ├── auth.py         # Authentication routes
-│   │   ├── story.py        # Story routes
-│   │   └── job.py          # Job status routes
-│   ├── schemas/            # Pydantic schemas
-│   ├── scripts/            # Utility scripts
-│   ├── main.py             # Application entry point
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/     # React components
-│   │   │   ├── Login.jsx   # Authentication
-│   │   │   ├── StoryGenerator.jsx
-│   │   │   ├── StoryGame.jsx
-│   │   │   └── *.css
-│   │   ├── security.js     # Auth utilities
-│   │   ├── util.js         # Helper functions
-│   │   ├── App.jsx         # Main app component
-│   │   └── index.css       # Global styles
-│   ├── package.json
-│   └── vite.config.js
-│
-├── start.bat               # Start both servers
-├── setup.bat               # First-time setup
-└── README.md
+│   ├── app.py              # Streamlit Frontend Application
+│   ├── main.py             # FastAPI Backend Entrypoint
+│   ├── core/               # Security, Config, and AI Logic
+│   ├── models/             # Database Models (Audit, User, Story)
+│   ├── routers/            # API Endpoints
+│   └── scripts/            # SSL Generation & Utilities
+├── frontend/               # React Frontend (Alternative UI)
+└── ...
 ```
-
----
-
-## 🔑 Environment Variables
-
-### Backend (`backend/.env`)
-```env
-# Database
-DATABASE_URL=sqlite:///./databse.db
-
-# API
-API_PREFIX=/api
-DEBUG=True
-
-# OpenAI
-OPENAI_API_KEY=sk-your-key-here
-
-# Security (REQUIRED - Generated by setup.bat)
-JWT_SECRET=your-generated-secret
-FERNET_KEY=your-generated-key
-JWT_ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=60
-REFRESH_TOKEN_EXPIRE_DAYS=7
-
-# CORS
-CORS_ORIGINS=http://localhost:3000,http://localhost:5173
-```
-
-### Frontend (`frontend/.env`)
-```env
-VITE_API_BASE_URL=http://localhost:8000/api
-```
-
----
-
-## 🎯 How To Use
-
-### 1. Register Account
-- Open http://localhost:5173
-- Click "Register"
-- Enter email and create strong password:
-  - Minimum 12 characters
-  - Uppercase + lowercase + digit + special char
-  - Example: `MySecurePass123!@#`
-
-### 2. Login
-- Enter your credentials
-- You'll be automatically logged in
-
-### 3. Create Story
-- Enter a theme (e.g., "space adventure", "fantasy quest")
-- Click "Generate Story"
-- Wait 30-60 seconds for AI to create your story
-- Play through your interactive adventure!
-
----
-
-## 🔧 Manual Setup (If setup.bat doesn't work)
-
-### Backend Setup
-```bash
-cd backend
-
-# Create virtual environment
-python -m venv .venv
-.venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Generate security keys
-python scripts/generate_secrets.py
-
-# Update .env with generated keys
-# Then start server
-python main.py
-```
-
-### Frontend Setup
-```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Create .env file
-echo VITE_API_BASE_URL=http://localhost:8000/api > .env
-
-# Start development server
-npm run dev
-```
-
----
-
-## 🧪 Testing
-
-### Test Backend API
-Visit http://localhost:8000/docs for interactive API documentation
-
-### Test Authentication
-```bash
-# Register
-curl -X POST http://localhost:8000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","password":"SecurePass123!@#"}'
-
-# Login
-curl -X POST http://localhost:8000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","password":"SecurePass123!@#"}'
-```
-
----
-
-## 🚀 Production Deployment
-
-### Backend (Heroku/AWS/DigitalOcean)
-
-1. **Update `.env`**:
-```env
-DEBUG=False
-FORCE_HTTPS=True
-COOKIE_SECURE=True
-DATABASE_URL=postgresql://user:pass@host:5432/db?sslmode=require
-CORS_ORIGINS=https://yourdomain.com
-LOG_LEVEL=WARNING
-```
-
-2. **Generate new secrets** (never reuse dev secrets!)
-
-3. **Deploy**:
-```bash
-# Example for Heroku
-heroku create your-app-name
-git push heroku main
-```
-
-### Frontend (Vercel/Netlify)
-
-1. **Build**:
-```bash
-cd frontend
-npm run build
-```
-
-2. **Update `.env.production`**:
-```env
-VITE_API_BASE_URL=https://your-backend-api.com/api
-```
-
-3. **Deploy**:
-```bash
-# Vercel
-vercel --prod
-
-# Netlify
-netlify deploy --prod
-```
-
----
-
-## 🔒 Security Checklist
-
-Before going to production:
-
-- [ ] Changed all default secrets (JWT_SECRET, FERNET_KEY)
-- [ ] Set `DEBUG=False`
-- [ ] Enabled HTTPS (`FORCE_HTTPS=True`)
-- [ ] Enabled secure cookies (`COOKIE_SECURE=True`)
-- [ ] Updated CORS to only your domain
-- [ ] Using PostgreSQL with TLSSecurity Features (Full Implementation):
-- [ ] Set up database backups
-- [ ] Configured log rotation
-- [ ] Set up monitoring/alerting
-- [ ] Reviewed all environment variables
-- [ ] Tested all security features
-
----
-
-## 📚 API Documentation
-
-### Authentication Endpoints
-
-**POST** `/api/auth/register`
-- Body: `{"email": "user@email.com", "password": "SecurePass123!@#"}`
-- Returns: User object
-
-**POST** `/api/auth/login`
-- Body: `{"email": "user@email.com", "password": "SecurePass123!@#"}`
-- Returns: `{"access_token": "...", "token_type": "bearer"}`
-
-**POST** `/api/auth/logout`
-- Headers: `Authorization: Bearer {token}`
-- Returns: `{"detail": "logged out"}`
-
-### Story Endpoints
-
-**POST** `/api/stories/create`
-- Headers: `Authorization: Bearer {token}`
-- Body: `{"theme": "space adventure"}`
-- Returns: `{"job_id": "...", "status": "pending"}`
-
-**GET** `/api/jobs/{job_id}`
-- Headers: `Authorization: Bearer {token}`
-- Returns: Job status and story_id when complete
-
-**GET** `/api/stories/{story_id}/complete`
-- Headers: `Authorization: Bearer {token}`
-- Returns: Complete story with all nodes
-
----
-
-## ⚠️ Troubleshooting
-
-### "Network error" on login
-**Solution**: Create `frontend/.env` with `VITE_API_BASE_URL=http://localhost:8000/api`
-
-### "JWT_SECRET env var required"
-**Solution**: Run `setup.bat` or manually generate keys with `python backend/scripts/generate_secrets.py`
-
-### Backend won't start
-- Check if all dependencies are installed: `pip install -r requirements.txt`
-- Verify `.env` file exists and has all required variables
-- Check if port 8000 is available
-
-### Frontend won't start
-- Check if dependencies are installed: `npm install`
-- Verify `.env` file exists
-- Check if port 5173 is available
-
-### Password validation failing
-Ensure your password has:
-- 12+ characters
-- At least one uppercase letter
-- At least one lowercase letter
-- At least one digit
-- At least one special character
-
----
-
-## 🎨 Customization
-
-### Change Colors
-Edit `frontend/src/index.css` CSS variables:
-```css
-:root {
-  --primary: #667eea;
-  --secondary: #764ba2;
-  /* ... */
-}
-```
-
-### Change Story Generation
-Edit `backend/core/prompts.py` to modify AI prompts
-
-### Add Features
-- Backend: Add new routers in `backend/routers/`
-- Frontend: Add new components in `frontend/src/components/`
-
----
-
-## 📖 Additional Documentation
-
-- **Security Details**: See `backend/SECURITY.md`
-- **Frontend Guide**: See `FRONTEND_GUIDE.md`
-- **Implementation Summary**: See `SECURITY_IMPLEMENTATION.md`
-
----
-
-## 🐛 Known Issues
-
-None currently. If you find a bug, please check:
-1. Browser console (F12 → Console)
-2. Backend logs in terminal
-3. Network tab for failed requests
-
----
-
-## 📝 License
-
-MIT License - Feel free to use for personal or commercial projects
-
----
-
-## 🤝 Support
-
-For issues or questions:
-1. Check this README
-2. Review documentation files
-3. Check application logs
-4. Verify environment configuration
 
 ---
 
