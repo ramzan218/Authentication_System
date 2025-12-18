@@ -49,6 +49,9 @@ class StoryGenerator:
         # 1. Run Security Guardrails
         cls.validate_prompt(theme)
 
+        # Import image generator
+        from core.image_generator import get_image_generator
+        
         llm = cls._get_llm()
         story_parser = PydanticOutputParser(pydantic_object=StoryLLMResponse)
 
@@ -72,15 +75,30 @@ class StoryGenerator:
 
         story_structure = story_parser.parse(response_text)
 
+        # Create story record
         story_db = Story(title=story_structure.title, session_id=session_id)
         db.add(story_db)
         db.flush()
+        
+        # PHASE 2: Generate Title Card Image using FREE Hugging Face
+        logger.info(f"Generating title card for story: {story_structure.title}")
+        image_gen = get_image_generator()
+        title_image_url = image_gen.generate_title_card(story_structure.title, theme)
+        
+        if title_image_url:
+            story_db.title_image_url = title_image_url
+            logger.info(f"Title card generated: {title_image_url}")
+        else:
+            logger.warning("Failed to generate title card")
+        
+        db.flush()
 
+        # Process nodes and generate scene images
         root_node_data = story_structure.rootNode
         if isinstance(root_node_data, dict):
             root_node_data = StoryNodeLLM.model_validate(root_node_data)
 
-        cls._process_story_node(db, story_db.id, root_node_data, is_root=True)
+        cls._process_story_node(db, story_db.id, root_node_data, is_root=True, theme=theme)
 
         db.commit()
         story_gen_success.inc()
@@ -88,7 +106,9 @@ class StoryGenerator:
         return story_db
 
     @classmethod
-    def _process_story_node(cls, db: Session, story_id: int, node_data: StoryNodeLLM, is_root: bool = False) -> StoryNode:
+    def _process_story_node(cls, db: Session, story_id: int, node_data: StoryNodeLLM, is_root: bool = False, theme: str = "", depth: int = 0) -> StoryNode:
+        from core.image_generator import get_image_generator
+        
         node = StoryNode(
             story_id=story_id,
             content=node_data.content if hasattr(node_data, "content") else node_data["content"],
@@ -100,6 +120,18 @@ class StoryGenerator:
         db.add(node)
         db.flush()
 
+        # Generate image for this scene using FREE Hugging Face
+        # Only generate for root node and first-level choices to save time
+        if is_root or depth <= 1:
+            logger.info(f"Generating image for {'root' if is_root else 'choice'} node at depth {depth}")
+            image_gen = get_image_generator()
+            scene_image_url = image_gen.generate_scene_image(node.content, theme)
+            
+            if scene_image_url:
+                node.image_url = scene_image_url
+                logger.info(f"Scene image generated: {scene_image_url}")
+                db.flush()
+
         if not node.is_ending and (hasattr(node_data, "options") and node_data.options):
             options_list = []
             for option_data in node_data.options:
@@ -108,7 +140,8 @@ class StoryGenerator:
                 if isinstance(next_node, dict):
                     next_node = StoryNodeLLM.model_validate(next_node)
 
-                child_node = cls._process_story_node(db, story_id, next_node, False)
+                # Recursively process child nodes with incremented depth
+                child_node = cls._process_story_node(db, story_id, next_node, False, theme=theme, depth=depth+1)
 
                 options_list.append({
                     "text": option_data.text,

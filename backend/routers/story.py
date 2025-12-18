@@ -44,14 +44,28 @@ def create_story(
     Create a new story generation job.
     This endpoint is protected by JWT authentication and rate limiting.
     """
-    # Apply rate limiting if available
+    # NOTE: Rate limiting temporarily disabled due to implementation issue
+    # TODO: Fix slowapi integration - needs to be used as decorator
     # if limiter:
     #     try:
-    #         limiter.limit("5/minute")(request)
+    #         limiter.limit("10/minute")(request)
     #     except Exception as e:
-    #         logger.warning(f"Rate limit exceeded for user {current_user.email}: {e}")
-    #         raise HTTPException(status_code=429, detail="Too many requests")
-
+    #         from models.audit import AuditLog
+    #         client_ip = request.client.host if request.client else "unknown"
+    #         logger.warning(f"Rate limit exceeded for user {current_user.email} from {client_ip}: {e}")
+    #         
+    #         # Log rate limit violation
+    #         audit = AuditLog(
+    #             event_type="rate_limit_exceeded",
+    #             user_email=current_user.email,
+    #             ip_address=client_ip,
+    #             details=f"Story creation rate limit exceeded"
+    #         )
+    #         db.add(audit)
+    #         db.commit()
+    #         
+    #         raise HTTPException(status_code=429, detail="Too many requests. Please wait before creating another story.")
+    
     
     # Sanitize theme input
     theme = sanitize_input(payload.theme)

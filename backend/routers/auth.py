@@ -58,20 +58,108 @@ class LoginIn(BaseModel):
     mfa_token: str | None = None
 
 @router.post("/login", response_model=Token)
-def login(payload: LoginIn, response: Response, db: Session = Depends(get_db)):
+def login(payload: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    # Get client IP
+    client_ip = request.client.host if request.client else "unknown"
+    
+    # Import advanced security
+    from core.advanced_security import AccountLockout, IPBlocker, SuspiciousActivityDetector
+    from models.audit import AuditLog
+    
+    # Check if IP is blocked
+    is_blocked, reason = IPBlocker.is_blocked(client_ip)
+    if is_blocked:
+        logger.critical(f"Blocked IP {client_ip} attempted login: {reason}")
+        # Log to audit
+        audit = AuditLog(
+            event_type="blocked_ip_login_attempt",
+            user_email=payload.email,
+            ip_address=client_ip,
+            details=f"Blocked IP attempted login. Reason: {reason}"
+        )
+        db.add(audit)
+        db.commit()
+        raise HTTPException(status_code=403, detail="Access forbidden")
+    
+    # Check for account lockout
+    is_locked, locked_until = AccountLockout.is_locked(payload.email)
+    if is_locked:
+        logger.warning(f"Locked account {payload.email} login attempt from {client_ip}")
+        # Log to audit
+        audit = AuditLog(
+            event_type="locked_account_attempt",
+            user_email=payload.email,
+            ip_address=client_ip,
+            details=f"Account locked until {locked_until}"
+        )
+        db.add(audit)
+        db.commit()
+        raise HTTPException(
+            status_code=423,  # HTTP 423 Locked
+            detail=f"Account temporarily locked due to failed login attempts. Try again after {locked_until.strftime('%H:%M:%S UTC')}"
+        )
+    
+    # Check for SQL injection or XSS attempts
+    if SuspiciousActivityDetector.check_sql_injection_pattern(payload.email) or \
+       SuspiciousActivityDetector.check_sql_injection_pattern(payload.password):
+        logger.critical(f"SQL injection attempt from {client_ip} on login")
+        IPBlocker.block_ip(client_ip, "SQL injection attempt on login", duration_hours=48)
+        audit = AuditLog(
+            event_type="sql_injection_attempt",
+            user_email=payload.email,
+            ip_address=client_ip,
+            details="SQL injection pattern detected in login credentials"
+        )
+        db.add(audit)
+        db.commit()
+        raise HTTPException(status_code=400, detail="Invalid input format")
+    
+    # Validate credentials
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.hashed_password):
-        logger.warning("failed login attempt for %s", payload.email)
+        # Record failed attempt
+        AccountLockout.record_failed_login(payload.email)
+        
+        logger.warning(f"Failed login attempt for {payload.email} from {client_ip}")
+        
+        # Log to audit
+        audit = AuditLog(
+            event_type="failed_login",
+            user_email=payload.email,
+            ip_address=client_ip,
+            details="Invalid credentials provided"
+        )
+        db.add(audit)
+        db.commit()
+        
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    
+    # MFA verification if enabled
     if user.mfa_secret:
         try:
             secret = decrypt_field(user.mfa_secret)
         except Exception:
             raise HTTPException(status_code=500, detail="MFA secret corrupt")
         if not payload.mfa_token or not verify_totp(secret, payload.mfa_token):
+            AccountLockout.record_failed_login(payload.email)
+            audit = AuditLog(
+                event_type="failed_mfa",
+                user_email=payload.email,
+                ip_address=client_ip,
+                details="Invalid or missing MFA token"
+            )
+            db.add(audit)
+            db.commit()
             raise HTTPException(status_code=403, detail="MFA required or invalid")
+    
+    # Successful login - reset lockout
+    AccountLockout.reset_attempts(payload.email)
+    
+    # Generate tokens
     access_token = create_access_token({"sub": user.email})
     refresh_token = create_refresh_token({"sub": user.email})
+    
+    # Set secure cookie
     cookie_secure = os.getenv("COOKIE_SECURE", "true").lower() in ("true", "1", "yes")
     response.set_cookie(
         key="refresh_token",
@@ -82,7 +170,18 @@ def login(payload: LoginIn, response: Response, db: Session = Depends(get_db)):
         path="/auth/refresh",
         max_age=int(os.getenv("REFRESH_COOKIE_MAX_AGE", 60*60*24*7))
     )
-    logger.info("user login success: %s", payload.email)
+    
+    # Log successful login
+    logger.info(f"Successful login: {payload.email} from {client_ip}")
+    audit = AuditLog(
+        event_type="successful_login",
+        user_email=payload.email,
+        ip_address=client_ip,
+        details="User logged in successfully"
+    )
+    db.add(audit)
+    db.commit()
+    
     return {"access_token": access_token, "refresh_token": None, "token_type": "bearer"}
 
 @router.post("/refresh")

@@ -17,6 +17,7 @@ class StoryNodeBase(BaseModel):
 
 class CompleteStoryNodeResponse(StoryNodeBase):
     id: int
+    image_url: Optional[str] = None  # AI-generated scene image
     options: List[StoryOptionsSchema] = []
 
     class Config:
@@ -55,6 +56,7 @@ class CreateStoryRequest(BaseModel):
 
 class CompleteStoryResponse(StoryBase):
     id: int
+    title_image_url: Optional[str] = None  # AI-generated title card
     created_at: datetime
     root_node: CompleteStoryNodeResponse
     all_nodes: Dict[int, CompleteStoryNodeResponse]

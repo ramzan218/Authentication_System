@@ -239,7 +239,7 @@ def create_story_view():
                         state = s_data["status"]
                         
                         if state == "completed":
-                            st.session_state.story_id = s_data["result"]
+                            st.session_state.story_id = s_data["story_id"]
                             status.update(label="Adventure Ready!", state="complete", expanded=False)
                             st.session_state.current_view = "game"
                             st.rerun()
@@ -258,8 +258,8 @@ def game_view():
         res = api_request("GET", f"/stories/{st.session_state.story_id}/complete")
         if res and res.status_code == 200:
             st.session_state.story_data = res.json()
-            # Initialize with root node
-            st.session_state.current_node = next((n for n in st.session_state.story_data["nodes"] if n["is_root"]), None)
+            # Initialize with root node DIRECTLY from response
+            st.session_state.current_node = st.session_state.story_data["root_node"]
     
     story = st.session_state.story_data
     node = st.session_state.current_node
@@ -276,36 +276,62 @@ def game_view():
     # Main Content
     st.title(story["title"])
     
+    # Display Title Card if available
+    if story.get("title_image_url"):
+        # Convert relative path to full URL
+        image_url = f"https://localhost:8000{story['title_image_url']}"
+        try:
+            st.image(image_url, use_container_width=True, caption="Story Title Card")
+        except:
+            pass  # Silently fail if image not loaded
+    
+    # Display Scene Image if available
+    if node.get("image_url"):
+        scene_image_url = f"https://localhost:8000{node['image_url']}"
+        try:
+            st.image(scene_image_url, use_container_width=True, caption="Current Scene")
+        except:
+            pass
+    
     # Text Body
     st.markdown(f"""
     <div class="chat-message bot-message">
-        <h3>📍 Location: Unknown</h3>
-        <p>{node['text']}</p>
+        <h3>📍 Location: Current Scene</h3>
+        <p>{node['content']}</p>
     </div>
     """, unsafe_allow_html=True)
-    
-    # Image (Placeholder for now, could be AI generated)
-    # st.image("https://via.placeholder.com/800x400?text=Adventure+Scene", use_column_width=True)
     
     st.markdown("### 👉 What do you do?")
     
     # Choices
-    # Assuming choices are in the text strictly or we parse them. 
-    # For a TRUE Choose Your Own Adventure, the backend 'nodes' usually have 'choices' linking to other node_ids.
-    # Since I don't see the full JSON, I'll simulate navigation if 'choices' key exists, 
-    # otherwise I'll providing a "Continue" mechanism if it's linear.
-    
-    if "choices" in node and node["choices"]:
-        for choice in node["choices"]:
-            if st.button(choice["text"], key=choice["target_node_id"]):
-                # Navigate
-                next_node = next((n for n in story["nodes"] if n["id"] == choice["target_node_id"]), None)
+    if "options" in node and node["options"]:
+        for choice in node["options"]:
+            # 'node_id' is the target in options schema
+            target_id = choice.get("node_id")
+            if st.button(choice["text"], key=f"btn_{target_id}"):
+                # Navigate using all_nodes dictionary lookup
+                # JSON keys are strings, so cast ID to str
+                all_nodes = story.get("all_nodes", {})
+                next_node = all_nodes.get(str(target_id))
+                
+                # Check int key fallback just in case
+                if not next_node:
+                    next_node = all_nodes.get(target_id)
+
                 if next_node:
                     st.session_state.current_node = next_node
                     st.rerun()
+                else:
+                    st.error(f"Cannot find next node {target_id}")
     else:
-        # Fallback if structure is different
-        st.warning("END OF CHAPTER")
+        # Ending or missing options
+        if node.get("is_winning_ending"):
+            st.success("🎉 VICTORY! You have completed the adventure.")
+        elif node.get("is_ending"):
+            st.warning("💀 GAME OVER. The adventure ends here.")
+        else:
+            st.info("The path ends abruptly...")
+            
         if st.button("Return to Menu"):
             st.session_state.current_view = "create_story"
             st.rerun()
@@ -317,7 +343,13 @@ if st.session_state.current_view == "login":
 elif st.session_state.current_view == "create_story":
     create_story_view()
 elif st.session_state.current_view == "game":
-    game_view()
+    try:
+        game_view()
+    except Exception as e:
+        st.error(f"Game Error: {e}")
+        if st.button("Reset Game State"):
+            st.session_state.clear()
+            st.rerun()
 
 # Suppress SSL Warnings in terminal
 import urllib3
