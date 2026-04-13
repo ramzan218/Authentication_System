@@ -7,7 +7,7 @@ requires-python = ">=3.13"
 dependencies = [
     "fastapi[all]>=0.115.12",
     "langchain>=0.3.25",
-    "langchain-openai>=0.3.18",
+    "langchain-openai>=1.1.12",
     "psycopg2-binary>=2.9.10",
     "python-dotenv>=1.1.0",
     "sqlalchemy>=2.0.41",
